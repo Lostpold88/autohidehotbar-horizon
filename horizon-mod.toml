@@ -1,0 +1,19 @@
+id = "autohidehotbar"
+name = "Auto-Hide Hotbar"
+version = "0.1.0"
+description = "Automatically dims or hides Minecraft's HUD when not in use to reduce OLED burn-in and keep the screen minimal."
+authors = ["Ported for Horizon (original: Ticataco, AlphaYT)"]
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+license = "MIT"
+
+[ported_from]
+id = "autohidehotbar"
+version = "3.1.2"
+license = "MIT"
+url = "https://github.com/peterservices/AutoHideHotbar"
+
+[wasm]
+sha512 = "ea248b34ff03cb6cc821dfa0dcb53146235c1c02d7814295196cbc305785dc477d941dcd2026a96f7b687f39ebaf243e6625f940e54d25770d667095316bcdce"
+toolchain = "1.99.1 58cf8f9c35b355199727627d07ae34a4e2846d67"
