@@ -15,5 +15,5 @@ license = "MIT"
 url = "https://github.com/peterservices/AutoHideHotbar"
 
 [wasm]
-sha512 = "ea248b34ff03cb6cc821dfa0dcb53146235c1c02d7814295196cbc305785dc477d941dcd2026a96f7b687f39ebaf243e6625f940e54d25770d667095316bcdce"
+sha512 = "98c8e2fdb50fd33dc53b1bd7e083f845c4a3a4fedd605302f854aa518d7acefb38f5ad83760cacd76d97a1da7769f92e3c84de15b958a435deca203815de8e9d"
 toolchain = "1.99.1 58cf8f9c35b355199727627d07ae34a4e2846d67"

@@ -5,12 +5,13 @@ mod hud_draw;
 mod rules;
 
 use crate::rules::{
-    EffectsHidingMode, FNV_OFFSET_BASIS, HudTracker, InactivityMode, ModConfig, Visibility,
-    air_visibility, element_visibility, fnv_hash_update,
+    EffectsHidingMode, FNV_OFFSET_BASIS, HudTracker, InactivityMode, LocatorDisplayMode, ModConfig,
+    Visibility, air_visibility, element_visibility, fnv_hash_update,
 };
 use mod_api::{
-    self, ClientHost, ClientTickPostEvent, Flow, GuiDraw, GuiLayerPreEvent, Hand, HealthHudEvent,
-    Hooks, Registrar, RegistrationContext, ScreenRenderPostEvent, SettingChangedEvent,
+    self, ClientHost, ClientTickPostEvent, ContextualBar, Flow, GuiDraw, GuiLayerPreEvent, Hand,
+    HealthHudEvent, Hooks, Registrar, RegistrationContext, ScreenRenderPostEvent,
+    SettingChangedEvent,
 };
 use std::sync::{Mutex, OnceLock};
 
@@ -90,7 +91,8 @@ impl Hooks for Mod {
             return;
         };
         ensure_config(&mut st, host);
-        st.tracker.advance_tick_ms(50);
+        let now_ms = host.millis() as i64;
+        st.tracker.clock_ms = now_ms;
         st.last_tick = st.last_tick.wrapping_add(1);
 
         let Some(player) = host.local_player() else {
@@ -98,7 +100,6 @@ impl Hooks for Mod {
             return;
         };
 
-        let now_ms = st.tracker.clock_ms;
         let selected = player.selected_slot(host).unwrap_or(0);
         let items = player.inventory_slots(host).unwrap_or_default();
         let offhand = host.local_held_stack(Hand::Off);
@@ -120,9 +121,10 @@ impl Hooks for Mod {
                 return Flow::Continue;
             };
             ensure_config(&mut st, host);
+            let now_ms = host.millis() as i64;
             let h_active = st
                 .tracker
-                .is_hotbar_active(st.tracker.clock_ms, st.config.hotbar_active_ms);
+                .is_hotbar_active(now_ms, st.config.hotbar_active_ms);
             let x_active = st
                 .tracker
                 .is_experience_active(st.last_tick, st.config.experience_active_ticks);
@@ -174,21 +176,35 @@ impl Hooks for Mod {
                 }
                 Flow::Cancel
             }
-            "minecraft:contextual_info_bar" => {
-                let vis = element_visibility(xp_active, cfg.experience_mode, cfg.stats_opacity);
-                match vis {
-                    Visibility::Full => Flow::Continue,
-                    Visibility::Hidden => Flow::Cancel,
-                    Visibility::Alpha(a) => {
-                        if let Some(player) = host.local_player()
-                            && let Some(xp) = player.experience(host)
-                        {
-                            hud_draw::draw_dimmed_xp_bar(event.draw, xp.progress, xp.level, a);
+            "minecraft:contextual_info_bar" => match host.current_contextual_bar() {
+                ContextualBar::Experience => {
+                    let vis = element_visibility(xp_active, cfg.experience_mode, cfg.stats_opacity);
+                    match vis {
+                        Visibility::Full => Flow::Continue,
+                        Visibility::Hidden => Flow::Cancel,
+                        Visibility::Alpha(a) => {
+                            if let Some(player) = host.local_player()
+                                && let Some(xp) = player.experience(host)
+                            {
+                                hud_draw::draw_dimmed_xp_bar(event.draw, xp.progress, xp.level, a);
+                            }
+                            Flow::Cancel
                         }
-                        Flow::Cancel
                     }
                 }
-            }
+                ContextualBar::JumpableVehicle => {
+                    if cfg.hide_jump_bar_idle && host.jump_riding_scale() <= 0.001 {
+                        Flow::Cancel
+                    } else {
+                        Flow::Continue
+                    }
+                }
+                ContextualBar::Locator => match cfg.locator_mode {
+                    LocatorDisplayMode::Hide => Flow::Cancel,
+                    _ => Flow::Continue,
+                },
+                _ => Flow::Continue,
+            },
             "minecraft:effects" => {
                 if matches!(cfg.effects_mode, EffectsHidingMode::Never)
                     && cfg.effects_bg_opacity >= 0.999

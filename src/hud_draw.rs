@@ -261,8 +261,7 @@ pub fn build_health_rows(
     out
 }
 
-/// Redraw the hotbar with tinted background and selection sprites.
-/// Item icons use `gui_draw_item_with` because SDK `7ec3f5b` lacks `gui_draw_item_tinted`.
+/// Redraw the hotbar with tinted background, selection sprites, and item icons.
 pub fn draw_dimmed_hotbar(
     draw: &mut dyn DrawContext,
     selected: usize,
@@ -307,19 +306,28 @@ pub fn draw_dimmed_hotbar(
         let _ = draw.gui_paint(&ops);
     }
 
-    // Draw items only when background/selection isn't completely transparent
-    if bg_alpha > 0.001 || sel_alpha > 0.001 {
+    // Draw item icons with matching opacity when hotbar isn't fully transparent
+    let item_alpha = bg_alpha.max(sel_alpha);
+    if item_alpha > 0.001 {
+        let tint = tint_argb(WHITE, item_alpha);
+        let draw_item = |draw: &mut dyn DrawContext, stack: &ItemStack, at: [f32; 2]| {
+            if item_alpha >= 0.999 {
+                draw.gui_draw_item_with(stack, at, None);
+            } else {
+                draw.gui_draw_item_tinted(stack, at, None, tint);
+            }
+        };
         for (slot, stack) in items {
             if *slot < 9 {
                 let ix = (x + 3 + *slot as i32 * 20) as f32;
                 let iy = (y + 3) as f32;
-                draw.gui_draw_item_with(stack, [ix, iy], None);
+                draw_item(draw, stack, [ix, iy]);
             }
         }
         if let Some(off) = offhand {
             let ox = (center - 91 - 26) as f32;
             let oy = (h - 16 - 3) as f32;
-            draw.gui_draw_item_with(off, [ox, oy], None);
+            draw_item(draw, off, [ox, oy]);
         }
     }
 }
