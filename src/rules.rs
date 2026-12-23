@@ -336,12 +336,6 @@ impl HudTracker {
         *self = Self::default();
     }
 
-    pub fn advance_tick_ms(&mut self, delta_ms: i64) {
-        if delta_ms > 0 {
-            self.clock_ms = self.clock_ms.saturating_add(delta_ms);
-        }
-    }
-
     /// Update hotbar activity state. Returns whether the hotbar is currently active.
     pub fn update_hotbar(
         &mut self,

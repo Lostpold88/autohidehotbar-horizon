@@ -2,7 +2,7 @@
 
 - Original: Auto-Hide Hotbar 3.1.2, Fabric/NeoForge, Minecraft 26.4.1, https://github.com/peterservices/AutoHideHotbar
 - Licence: MIT / MIT -> publishable (keeping LICENSE and NOTICE)
-- Horizon pin: c666da0ce8ba97d5542e9d321d40f9df10455e29
+- Horizon pin: fe2aeab55844548807f4d4569ef6d4eae54906b1
 - Shape: wasm (same mod_api source builds natively too)
 - Scope of this version: Clean-room port of inactivity hiding/dimming for hotbar, health, hunger, armor, air bubbles, XP bar, status effects, held item tooltips, and inventory stats overlay, configured through Horizon's Options > Mods screen.
 
@@ -41,12 +41,13 @@ Proof: `rule:test_name`, `host:test_name`, `played:BUILD what was seen`.
 | Rows | What is missing | Counterpart in NeoForge or Fabric | Request |
 |---|---|---|---|
 | B8 | Locator bar `Opacity`, `NoBackground`, and `OpacityAndNoBackground` redraw modes are not implemented yet (only `Show` and `Hide` act on `ContextualBar::Locator`) | `Gui.renderContextualInfoBar` / waypoint bar rendering | Implement custom waypoint bar redraw using `client_waypoints()` or `hud_status_layout` |
-| B9 | `living_effects()` lays out filtered effects in one row (beneficial/harmful split not implemented) | `MobEffect.isBeneficial()` | Check SDK effect category helper |
+| B9 | `living_effects()` lays out filtered effects in one row (beneficial/harmful split not implemented yet) | `MobEffect.isBeneficial()` | `EffectKey::category(host)` is available in SDK `fe2aeab` |
 
 ## Compatibility
 
 | Build | `check` and `fits` | Tests | Played |
 |---|---|---|---|
+| `fe2aeab` | built `autohidehotbar.hmod` (4,123,604 bytes, SHA-256 `445da676caf96339b9efe0d698ac7e28b26896eb745316e1e49c74c6850bba7a`), `check <.hmod>` OK, `fits <.hmod>` `made for fe2aeab` | 10/10 unit tests passed, clippy clean | installed into `horizon-mods/`; not yet played on `fe2aeab` |
 | `c666da0` | built `autohidehotbar.hmod` (3,833,754 bytes, SHA-256 `7847a97cd723e7193673f66d8f6bd67db8cebf45a35540ecbfd75b8355373483`), `check <.hmod>` OK, `fits <.hmod>` `made for c666da0` | 10/10 unit tests passed | installed into `horizon-mods/`; not yet played on `c666da0` |
 | `7ec3f5b` | built `autohidehotbar.hmod` (3,365,402 bytes, SHA-256 `528da139c97845c804cca6f3efcee21c3131b075852d2ac1239fa7f825c701ee`), `check <.hmod>` OK | 10/10 unit tests passed, clippy clean | earlier build played (opacity bug fixed) |
 
@@ -56,4 +57,3 @@ Proof: `rule:test_name`, `host:test_name`, `played:BUILD what was seen`.
 |---|---|
 | Locator bar opacity / no-background modes | `Opacity`, `NoBackground`, and `OpacityAndNoBackground` leave vanilla's locator bar shown unchanged until custom redraw is added |
 | Hotbar item icon alpha coupling | Item icons currently use `bg_alpha.max(sel_alpha)` rather than separate per-slot vs. selected opacity |
-| Unused `HudTracker::advance_tick_ms` helper | Triggers a `dead_code` warning after switching hotbar timing to `host.millis()` |
