@@ -276,6 +276,206 @@ pub fn air_visibility(mode: AirDisplayMode, configured_opacity: f32) -> Visibili
     }
 }
 
+/// Compute `(background_alpha, dot_alpha)` for the locator bar.
+/// Returns `None` when vanilla should draw unchanged (`Show`).
+pub fn locator_alphas(mode: LocatorDisplayMode, configured_opacity: f32) -> Option<(f32, f32)> {
+    let op = clamp_opacity(configured_opacity);
+    match mode {
+        LocatorDisplayMode::Show => None,
+        LocatorDisplayMode::Opacity => {
+            if op >= 0.999 {
+                None
+            } else {
+                Some((op, op))
+            }
+        }
+        LocatorDisplayMode::NoBackground => Some((0.0, 1.0)),
+        LocatorDisplayMode::OpacityAndNoBackground => Some((0.0, op)),
+        LocatorDisplayMode::Hide => Some((0.0, 0.0)),
+    }
+}
+
+/// Vanilla HUD position `(x, y)` for the `slot_1_based`-th status effect in a row.
+/// Beneficial effects occupy the top row (`y = 1`); harmful and neutral occupy the row below (`y = 27`).
+pub fn effect_slot_pos(screen_w: i32, beneficial: bool, slot_1_based: i32) -> (i32, i32) {
+    let x = screen_w - 25 * slot_1_based;
+    let y = if beneficial { 1 } else { 27 };
+    (x, y)
+}
+
+/// Wrap an angle in degrees into `[-180, 180)`.
+pub fn wrap_degrees(angle: f32) -> f32 {
+    let mut a = angle % 360.0;
+    if a >= 180.0 {
+        a -= 360.0;
+    }
+    if a < -180.0 {
+        a += 360.0;
+    }
+    a
+}
+
+/// Vanilla horizontal angle offset (degrees) from camera yaw toward a world point.
+pub fn locator_yaw_to(cam_pos: [f64; 3], cam_yaw: f32, target: [f64; 3]) -> f64 {
+    let (x, z) = (-(cam_pos[2] - target[2]), cam_pos[0] - target[0]);
+    let angle = z.atan2(x) as f32 * (180.0 / std::f32::consts::PI);
+    f64::from(wrap_degrees(angle - cam_yaw))
+}
+
+/// Screen X position of a 9x9 locator bar dot for `yaw_angle_deg`, or `None` outside `(-60, 60]`.
+/// `NaN` stays visible at the center, matching vanilla.
+pub fn locator_dot_x(screen_w: i32, yaw_angle_deg: f64) -> Option<i32> {
+    if yaw_angle_deg <= -60.0 || yaw_angle_deg > 60.0 {
+        return None;
+    }
+    let middle = ((screen_w - 9) as f32 / 2.0).ceil() as i32;
+    let dot = (yaw_angle_deg * 173.0 / 2.0 / 60.0).floor() as i32;
+    Some(middle + dot)
+}
+
+/// Default vanilla locator bar dot sprite name for a given distance in blocks.
+pub fn locator_sprite_for_distance(distance: f32) -> &'static str {
+    if distance < 128.0 {
+        "hud/locator_bar_dot/default_0"
+    } else if distance < 230.0 {
+        "hud/locator_bar_dot/default_1"
+    } else if distance < 332.0 {
+        "hud/locator_bar_dot/default_2"
+    } else {
+        "hud/locator_bar_dot/default_3"
+    }
+}
+
+/// Java `UUID.hashCode()` for default waypoint colour generation.
+pub fn locator_uuid_hash(uuid: u128) -> i32 {
+    let hilo = (uuid >> 64) as u64 ^ uuid as u64;
+    ((hilo >> 32) as i32) ^ (hilo as i32)
+}
+
+/// Java `String.hashCode()` for named waypoint colour generation.
+pub fn locator_string_hash(s: &str) -> i32 {
+    s.encode_utf16()
+        .fold(0i32, |h, c| h.wrapping_mul(31).wrapping_add(i32::from(c)))
+}
+
+/// Vanilla `ARGB.setBrightness`, used to derive bright default colours from waypoint ids.
+pub fn locator_set_brightness(color: u32, brightness: f32) -> u32 {
+    let [alpha, r, g, b] = color.to_be_bytes().map(i32::from);
+    let max = r.max(g).max(b);
+    let min = r.min(g).min(b);
+    let range = (max - min) as f32;
+    let saturation = if max != 0 { range / max as f32 } else { 0.0 };
+    let argb =
+        |r: i32, g: i32, b: i32| u32::from_be_bytes([alpha as u8, r as u8, g as u8, b as u8]);
+    let round = |v: f32| (v * 255.0).round() as i32;
+    if saturation == 0.0 {
+        let v = round(brightness);
+        return argb(v, v, v);
+    }
+    let (cr, cg, cb) = (
+        (max - r) as f32 / range,
+        (max - g) as f32 / range,
+        (max - b) as f32 / range,
+    );
+    let mut hue = if r == max {
+        cb - cg
+    } else if g == max {
+        2.0 + cr - cb
+    } else {
+        4.0 + cg - cr
+    } / 6.0;
+    if hue < 0.0 {
+        hue += 1.0;
+    }
+    let segment = (hue - hue.floor()) * 6.0;
+    let offset = segment - segment.floor();
+    let primary = brightness * (1.0 - saturation);
+    let secondary = brightness * (1.0 - saturation * offset);
+    let tertiary = brightness * (1.0 - saturation * (1.0 - offset));
+    let full = round(brightness);
+    match segment as i32 {
+        0 => argb(full, round(tertiary), round(primary)),
+        1 => argb(round(secondary), full, round(primary)),
+        2 => argb(round(primary), full, round(tertiary)),
+        3 => argb(round(primary), round(secondary), full),
+        4 => argb(round(tertiary), round(primary), full),
+        5 => argb(full, round(primary), round(secondary)),
+        _ => argb(r, g, b),
+    }
+}
+
+/// Vertical arrow direction for a horizon-level waypoint (`-1` down, `0` none, `1` up).
+pub fn locator_horizon_pitch(pitch_deg: f32, fov_deg: f32) -> i8 {
+    let h = if pitch_deg <= -90.0 {
+        f64::NEG_INFINITY
+    } else if pitch_deg >= 90.0 {
+        f64::INFINITY
+    } else {
+        let rad = std::f32::consts::PI / 180.0;
+        let denom = f64::from(fov_deg / 2.0 * rad).tan();
+        if denom.abs() <= 1e-6 {
+            0.0
+        } else {
+            f64::from(pitch_deg * rad).tan() / denom
+        }
+    };
+    if h < -1.0 {
+        -1
+    } else if h > 1.0 {
+        1
+    } else {
+        0
+    }
+}
+
+fn mul_mat4_vec4(m: &[f32; 16], v: [f32; 4]) -> [f32; 4] {
+    [
+        m[0] * v[0] + m[4] * v[1] + m[8] * v[2] + m[12] * v[3],
+        m[1] * v[0] + m[5] * v[1] + m[9] * v[2] + m[13] * v[3],
+        m[2] * v[0] + m[6] * v[1] + m[10] * v[2] + m[14] * v[3],
+        m[3] * v[0] + m[7] * v[1] + m[11] * v[2] + m[15] * v[3],
+    ]
+}
+
+/// Vertical arrow direction for a block waypoint (`-1` down, `0` none, `1` up).
+/// Uses clip-space `w < 0` so behind-camera detection works with reversed-Z projections.
+pub fn locator_block_pitch(
+    cam_pos: [f64; 3],
+    target: [f64; 3],
+    view: &[f32; 16],
+    proj: &[f32; 16],
+) -> i8 {
+    let rel = [
+        (target[0] - cam_pos[0]) as f32,
+        (target[1] - cam_pos[1]) as f32,
+        (target[2] - cam_pos[2]) as f32,
+        1.0,
+    ];
+    let v = mul_mat4_vec4(view, rel);
+    let c = mul_mat4_vec4(proj, v);
+    if c[3].abs() <= 1e-6 {
+        return 0;
+    }
+    let ndc_y = c[1] / c[3];
+    let behind = c[3] < 0.0;
+    let check_y = if behind { -ndc_y } else { ndc_y };
+    if behind {
+        if check_y > 0.0 {
+            1
+        } else if check_y < 0.0 {
+            -1
+        } else {
+            0
+        }
+    } else if check_y < -1.0 {
+        -1
+    } else if check_y > 1.0 {
+        1
+    } else {
+        0
+    }
+}
+
 /// Check whether `current / max` is strictly below `threshold_percent`.
 /// Returns `false` if `threshold_percent <= 0` or `max <= 0`.
 pub fn is_below_percent(current: f32, max: f32, threshold_percent: f32) -> bool {
@@ -668,5 +868,81 @@ mod tests {
         assert_eq!(d.hotbar_sel_opacity, 1.0);
         assert_eq!(d.stats_opacity, 1.0);
         assert_eq!(d.effects_bg_opacity, 1.0);
+    }
+
+    #[test]
+    fn effect_rows_split_beneficial_and_harmful() {
+        assert_eq!(effect_slot_pos(400, true, 1), (375, 1));
+        assert_eq!(effect_slot_pos(400, true, 2), (350, 1));
+        assert_eq!(effect_slot_pos(400, false, 1), (375, 27));
+        assert_eq!(effect_slot_pos(400, false, 3), (325, 27));
+    }
+
+    #[test]
+    fn locator_mode_alphas_and_math() {
+        assert_eq!(locator_alphas(LocatorDisplayMode::Show, 0.3), None);
+        assert_eq!(
+            locator_alphas(LocatorDisplayMode::Opacity, 1.0),
+            None
+        );
+        assert_eq!(
+            locator_alphas(LocatorDisplayMode::Opacity, 0.4),
+            Some((0.4, 0.4))
+        );
+        assert_eq!(
+            locator_alphas(LocatorDisplayMode::NoBackground, 0.2),
+            Some((0.0, 1.0))
+        );
+        assert_eq!(
+            locator_alphas(LocatorDisplayMode::OpacityAndNoBackground, 0.5),
+            Some((0.0, 0.5))
+        );
+        assert_eq!(
+            locator_alphas(LocatorDisplayMode::Hide, 0.9),
+            Some((0.0, 0.0))
+        );
+
+        assert_eq!(locator_sprite_for_distance(10.0), "hud/locator_bar_dot/default_0");
+        assert_eq!(locator_sprite_for_distance(128.0), "hud/locator_bar_dot/default_1");
+        assert_eq!(locator_sprite_for_distance(230.0), "hud/locator_bar_dot/default_2");
+        assert_eq!(locator_sprite_for_distance(332.0), "hud/locator_bar_dot/default_3");
+
+        assert_eq!(locator_dot_x(427, -60.0), None);
+        assert_eq!(locator_dot_x(427, 60.1), None);
+        assert_eq!(locator_dot_x(427, 0.0), Some(209));
+        assert!(locator_dot_x(427, f64::NAN).is_some());
+
+        // Straight ahead (south, +Z) with yaw 0 gives ~0 deg offset
+        let ahead = locator_yaw_to([0.0, 64.0, 0.0], 0.0, [0.0, 64.0, 10.0]);
+        assert!(ahead.abs() < 0.01, "ahead yaw={ahead}");
+
+        // Horizon arrow direction
+        assert_eq!(locator_horizon_pitch(0.0, 70.0), 0);
+        assert_eq!(locator_horizon_pitch(80.0, 70.0), 1);
+        assert_eq!(locator_horizon_pitch(-80.0, 70.0), -1);
+
+        // Brightness scaling keeps alpha intact
+        let bright = locator_set_brightness(0xFF20_4080, 0.9);
+        assert_eq!(bright >> 24, 0xFF);
+        assert_eq!(bright & 0xFF, 230);
+
+        // Block pitch with simple identity view and perspective-like projection (clip_w = -z)
+        let identity = [
+            1.0, 0.0, 0.0, 0.0,
+            0.0, 1.0, 0.0, 0.0,
+            0.0, 0.0, 1.0, 0.0,
+            0.0, 0.0, 0.0, 1.0,
+        ];
+        let proj = [
+            1.0, 0.0, 0.0, 0.0,
+            0.0, 1.0, 0.0, 0.0,
+            0.0, 0.0, 0.0, -1.0,
+            0.0, 0.0, 1.0, 0.0,
+        ];
+        assert_eq!(locator_block_pitch([0.0, 0.0, 0.0], [0.0, 0.0, -10.0], &identity, &proj), 0);
+        assert_eq!(locator_block_pitch([0.0, 0.0, 0.0], [0.0, 20.0, -10.0], &identity, &proj), 1);
+        assert_eq!(locator_block_pitch([0.0, 0.0, 0.0], [0.0, -20.0, -10.0], &identity, &proj), -1);
+        assert_eq!(locator_block_pitch([0.0, 0.0, 0.0], [0.0, 5.0, 10.0], &identity, &proj), 1);
+        assert_eq!(locator_block_pitch([0.0, 0.0, 0.0], [0.0, -5.0, 10.0], &identity, &proj), -1);
     }
 }

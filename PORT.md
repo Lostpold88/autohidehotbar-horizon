@@ -2,7 +2,7 @@
 
 - Original: Auto-Hide Hotbar 3.1.2, Fabric/NeoForge, Minecraft 26.4.1, https://github.com/peterservices/AutoHideHotbar
 - Licence: MIT / MIT -> publishable (keeping LICENSE and NOTICE)
-- Horizon pin: fe2aeab55844548807f4d4569ef6d4eae54906b1
+- Horizon pin: 050b30414bdb49c022cc73e0bcdee6af25f6ea6a
 - Shape: wasm (same mod_api source builds natively too)
 - Scope of this version: Clean-room port of inactivity hiding/dimming for hotbar, health, hunger, armor, air bubbles, XP bar, status effects, held item tooltips, and inventory stats overlay, configured through Horizon's Options > Mods screen.
 
@@ -22,8 +22,8 @@ Proof: `rule:test_name`, `host:test_name`, `played:BUILD what was seen`.
 | B5 | Air bubbles display mode (`Show` / `Opacity` / `Hide`) | data:en_us.json | `health_hud` hook (`HealthInputs`) | rule:air_display_mode | coded |
 | B6 | Experience bar inactivity mode (Nothing / Opacity / Hide), `experienceActiveTicks` (scoped to `ContextualBar::Experience`) | docs:README.md, data:en_us.json | `gui_layer_pre` (`minecraft:contextual_info_bar`), `current_contextual_bar()`, `player.experience()` | rule:experience_timeout | adapted |
 | B7 | Mount jump/dash bar only shows when charging / powering up | docs:README.md | `gui_layer_pre` (`minecraft:contextual_info_bar`), `ContextualBar::JumpableVehicle`, `jump_riding_scale()` | | coded |
-| B8 | Locator bar display mode (`Show` / `Opacity` / `NoBackground` / `OpacityAndNoBackground` / `Hide`) | data:en_us.json | `gui_layer_pre` (`minecraft:contextual_info_bar`), `ContextualBar::Locator` (`Hide` implemented; opacity/no-background redraws still leave vanilla bar as-is) | | adapted |
-| B9 | Effects hiding mode (`Never`, `Ambient`, `Infinite`, `AmbientAndInfinite`, `All`) and `effectsBackgroundOpacity` | docs:README.md, data:en_us.json | `gui_layer_pre` (`minecraft:effects`), `living_effects()` | rule:effects_filtering | adapted |
+| B8 | Locator bar display mode (`Show` / `Opacity` / `NoBackground` / `OpacityAndNoBackground` / `Hide`) | data:en_us.json | `gui_layer_pre` (`minecraft:contextual_info_bar`), `ContextualBar::Locator`, `client_session().client_waypoints()`, `camera()` | rule:locator_mode_alphas_and_math | adapted |
+| B9 | Effects hiding mode (`Never`, `Ambient`, `Infinite`, `AmbientAndInfinite`, `All`), `effectsBackgroundOpacity`, and beneficial/harmful row split | docs:README.md, data:en_us.json | `gui_layer_pre` (`minecraft:effects`), `living_effects()`, `EffectKey::category(host)` | rule:effects_filtering, rule:effect_rows_split_beneficial_and_harmful | adapted |
 | B10 | Hide held item tooltips (`showHeldItemTooltips`, default on) | docs:README.md, data:en_us.json | `gui_layer_pre` (`minecraft:selected_item_name`) | | coded |
 | B11 | Stats visible while inventory is open; optional custom text stats overlay (`showCustomStatsDisplay`) | docs:README.md, data:en_us.json | `screen_render_post`, `observed_screen_id()` | rule:inventory_stats_formatting | coded |
 | B12 | Opacity settings (`hotbarBackgroundOpacity`, `hotbarSelectionOpacity`, `hotbarStatsOpacity`, `effectsBackgroundOpacity`) | data:en_us.json | `Registrar::register_setting`, `SettingKind::Range` | rule:opacity_and_element_visibility | adapted |
@@ -40,13 +40,13 @@ Proof: `rule:test_name`, `host:test_name`, `played:BUILD what was seen`.
 
 | Rows | What is missing | Counterpart in NeoForge or Fabric | Request |
 |---|---|---|---|
-| B8 | Locator bar `Opacity`, `NoBackground`, and `OpacityAndNoBackground` redraw modes are not implemented yet (only `Show` and `Hide` act on `ContextualBar::Locator`) | `Gui.renderContextualInfoBar` / waypoint bar rendering | Implement custom waypoint bar redraw using `client_waypoints()` or `hud_status_layout` |
-| B9 | `living_effects()` lays out filtered effects in one row (beneficial/harmful split not implemented yet) | `MobEffect.isBeneficial()` | `EffectKey::category(host)` is available in SDK `fe2aeab` |
+| B8 | Custom locator bar redraw uses `hud/locator_bar_dot/default_0..3` distance sprites (no `waypoint_style/*.json` asset lookup from mods) | `WaypointStyleManager` | Optional style sprite resolution if exposed by the SDK |
 
 ## Compatibility
 
 | Build | `check` and `fits` | Tests | Played |
 |---|---|---|---|
+| `050b304` | built `autohidehotbar.hmod` (4,214,987 bytes, SHA-256 `f149ad7136f5f01d0a32ba61b0d4e90daca413e19794db93a752c32c10bd5245`), `check <.hmod>` OK, `fits <.hmod>` `made for 050b304` | 12/12 unit tests passed, clippy clean | installed into `horizon-mods/`; not yet played on `050b304` |
 | `fe2aeab` | built `autohidehotbar.hmod` (4,123,604 bytes, SHA-256 `445da676caf96339b9efe0d698ac7e28b26896eb745316e1e49c74c6850bba7a`), `check <.hmod>` OK, `fits <.hmod>` `made for fe2aeab` | 10/10 unit tests passed, clippy clean | installed into `horizon-mods/`; not yet played on `fe2aeab` |
 | `c666da0` | built `autohidehotbar.hmod` (3,833,754 bytes, SHA-256 `7847a97cd723e7193673f66d8f6bd67db8cebf45a35540ecbfd75b8355373483`), `check <.hmod>` OK, `fits <.hmod>` `made for c666da0` | 10/10 unit tests passed | installed into `horizon-mods/`; not yet played on `c666da0` |
 | `7ec3f5b` | built `autohidehotbar.hmod` (3,365,402 bytes, SHA-256 `528da139c97845c804cca6f3efcee21c3131b075852d2ac1239fa7f825c701ee`), `check <.hmod>` OK | 10/10 unit tests passed, clippy clean | earlier build played (opacity bug fixed) |
@@ -55,5 +55,5 @@ Proof: `rule:test_name`, `host:test_name`, `played:BUILD what was seen`.
 
 | What | What goes wrong if nobody returns to it |
 |---|---|
-| Locator bar opacity / no-background modes | `Opacity`, `NoBackground`, and `OpacityAndNoBackground` leave vanilla's locator bar shown unchanged until custom redraw is added |
+| Custom locator bar styles | Non-default `waypoint_style/*.json` assets fall back to `default_0..3` distance sprites |
 | Hotbar item icon alpha coupling | Item icons currently use `bg_alpha.max(sel_alpha)` rather than separate per-slot vs. selected opacity |

@@ -5,8 +5,8 @@ mod hud_draw;
 mod rules;
 
 use crate::rules::{
-    EffectsHidingMode, FNV_OFFSET_BASIS, HudTracker, InactivityMode, LocatorDisplayMode, ModConfig,
-    Visibility, air_visibility, element_visibility, fnv_hash_update,
+    EffectsHidingMode, FNV_OFFSET_BASIS, HudTracker, InactivityMode, ModConfig, Visibility,
+    air_visibility, element_visibility, fnv_hash_update, locator_alphas,
 };
 use mod_api::{
     self, ClientHost, ClientTickPostEvent, ContextualBar, Flow, GuiDraw, GuiLayerPreEvent, Hand,
@@ -199,9 +199,29 @@ impl Hooks for Mod {
                         Flow::Continue
                     }
                 }
-                ContextualBar::Locator => match cfg.locator_mode {
-                    LocatorDisplayMode::Hide => Flow::Cancel,
-                    _ => Flow::Continue,
+                ContextualBar::Locator => match locator_alphas(cfg.locator_mode, cfg.stats_opacity) {
+                    None => Flow::Continue,
+                    Some((bg_alpha, dot_alpha)) if bg_alpha <= 0.001 && dot_alpha <= 0.001 => {
+                        Flow::Cancel
+                    }
+                    Some((bg_alpha, dot_alpha)) => {
+                        let Some(camera) = host.camera() else {
+                            return Flow::Continue;
+                        };
+                        let Some(waypoints) = host.client_session().client_waypoints() else {
+                            return Flow::Continue;
+                        };
+                        let camera_uuid = host.local_player().map(|p| p.uuid());
+                        hud_draw::draw_locator_bar(
+                            event.draw,
+                            &camera,
+                            camera_uuid,
+                            &waypoints.entries,
+                            bg_alpha,
+                            dot_alpha,
+                        );
+                        Flow::Cancel
+                    }
                 },
                 _ => Flow::Continue,
             },

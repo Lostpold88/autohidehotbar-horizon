@@ -1,7 +1,14 @@
 //! Redraw helpers for dimmed/filtered HUD layers using vanilla sprite names and layout math.
-use crate::rules::{Visibility, tint_argb};
+use crate::rules::{
+    Visibility, effect_slot_pos, locator_block_pitch, locator_dot_x, locator_horizon_pitch,
+    locator_set_brightness, locator_sprite_for_distance, locator_string_hash, locator_uuid_hash,
+    locator_yaw_to, tint_argb, wrap_degrees,
+};
 use mod_api::client::hud_layout::{Blend, HeartKind};
-use mod_api::{ActiveEffect, ClientHost, DrawContext, GuiDraw, HealthInputs, ItemStack, Text};
+use mod_api::{
+    ActiveEffect, Camera, ClientHost, ClientWaypointEntry, ClientWaypointId, ClientWaypointTarget,
+    DrawContext, EffectCategory, GuiDraw, HealthInputs, ItemStack, Text,
+};
 use std::borrow::Cow;
 
 const WHITE: u32 = 0xFFFF_FFFF;
@@ -398,7 +405,154 @@ fn effect_sprite_name(id: &str) -> String {
     }
 }
 
-/// Redraw filtered status effect icons with configured background opacity.
+/// Redraw the locator bar with configurable background and dot opacity.
+pub fn draw_locator_bar(
+    draw: &mut dyn DrawContext,
+    camera: &Camera,
+    camera_uuid: Option<u128>,
+    entries: &[ClientWaypointEntry],
+    bg_alpha: f32,
+    dot_alpha: f32,
+) {
+    let [wf, hf] = draw.size();
+    let (w, h) = (wf as i32, hf as i32);
+    let top = h - 32 + 3;
+    let mut ops = Vec::with_capacity(1 + entries.len() * 2);
+
+    if bg_alpha > 0.001 {
+        ops.push(sprite_draw(
+            "hud/locator_bar_background",
+            w / 2 - 91,
+            top,
+            182,
+            5,
+            None,
+            bg_alpha,
+        ));
+    }
+
+    if dot_alpha > 0.001 && !entries.is_empty() {
+        let cam_pos = camera.position;
+        let dist_sq = |e: &ClientWaypointEntry| -> f64 {
+            let d = |p: [f64; 3]| (0..3).map(|i| (p[i] - cam_pos[i]).powi(2)).sum::<f64>();
+            match e.target {
+                ClientWaypointTarget::Block(v) => d([
+                    f64::from(v.x) + 0.5,
+                    f64::from(v.y) + 0.5,
+                    f64::from(v.z) + 0.5,
+                ]),
+                ClientWaypointTarget::Chunk([cx, cz]) => d([
+                    f64::from(cx * 16 + 8) + 0.5,
+                    cam_pos[1].floor() + 0.5,
+                    f64::from(cz * 16 + 8) + 0.5,
+                ]),
+                _ => f64::INFINITY,
+            }
+        };
+
+        let mut sorted: Vec<(f64, &ClientWaypointEntry)> =
+            entries.iter().map(|e| (dist_sq(e), e)).collect();
+        sorted.sort_by(|a, b| b.0.total_cmp(&a.0));
+
+        for (d_sq, entry) in sorted {
+            if let (Some(self_uuid), ClientWaypointId::Uuid(id_uuid)) = (camera_uuid, &entry.id)
+                && *id_uuid == self_uuid
+            {
+                continue;
+            }
+            let yaw_angle = match entry.target {
+                ClientWaypointTarget::Empty => f64::NAN,
+                ClientWaypointTarget::Block(v) => locator_yaw_to(
+                    cam_pos,
+                    camera.yaw,
+                    [
+                        f64::from(v.x) + 0.5,
+                        f64::from(v.y) + 0.5,
+                        f64::from(v.z) + 0.5,
+                    ],
+                ),
+                ClientWaypointTarget::Chunk([cx, cz]) => locator_yaw_to(
+                    cam_pos,
+                    camera.yaw,
+                    [
+                        f64::from(cx * 16 + 8) + 0.5,
+                        cam_pos[1],
+                        f64::from(cz * 16 + 8) + 0.5,
+                    ],
+                ),
+                ClientWaypointTarget::Azimuth(a) => {
+                    f64::from(wrap_degrees(a * (180.0 / std::f32::consts::PI) - camera.yaw))
+                }
+                _ => continue,
+            };
+            let Some(dot_x) = locator_dot_x(w, yaw_angle) else {
+                continue;
+            };
+            let base_rgb = entry.color.map_or_else(
+                || {
+                    let hash = match &entry.id {
+                        ClientWaypointId::Uuid(u) => locator_uuid_hash(*u),
+                        ClientWaypointId::Name(n) => locator_string_hash(n),
+                        _ => 0,
+                    };
+                    locator_set_brightness(0xFF00_0000 | hash as u32, 0.9)
+                },
+                |c| 0xFF00_0000 | c,
+            );
+            let distance = (d_sq as f32).sqrt();
+            ops.push(GuiDraw::Sprite {
+                sprite: Cow::Borrowed(locator_sprite_for_distance(distance)),
+                x: dot_x,
+                y: top - 2,
+                w: 9,
+                h: 9,
+                region: None,
+                color: tint_argb(base_rgb, dot_alpha),
+                blend: Blend::Textured,
+            });
+
+            let dir = match entry.target {
+                ClientWaypointTarget::Empty => 0,
+                ClientWaypointTarget::Chunk(_) | ClientWaypointTarget::Azimuth(_) => {
+                    locator_horizon_pitch(camera.pitch, camera.fov_degrees)
+                }
+                ClientWaypointTarget::Block(v) => locator_block_pitch(
+                    cam_pos,
+                    [
+                        f64::from(v.x) + 0.5,
+                        f64::from(v.y) + 0.5,
+                        f64::from(v.z) + 0.5,
+                    ],
+                    &camera.view,
+                    &camera.projection,
+                ),
+                _ => 0,
+            };
+            let arrow = match dir {
+                -1 => Some((6, "hud/locator_bar_arrow_down")),
+                1 => Some((-6, "hud/locator_bar_arrow_up")),
+                _ => None,
+            };
+            if let Some((dy, arrow_sprite)) = arrow {
+                ops.push(sprite_draw(
+                    arrow_sprite,
+                    dot_x + 1,
+                    top + dy,
+                    7,
+                    5,
+                    None,
+                    dot_alpha,
+                ));
+            }
+        }
+    }
+
+    if !ops.is_empty() {
+        let _ = draw.gui_paint(&ops);
+    }
+}
+
+/// Redraw filtered status effect icons in vanilla beneficial/harmful rows with configured background opacity.
 pub fn draw_filtered_effects(
     host: &dyn ClientHost,
     draw: &mut dyn DrawContext,
@@ -411,12 +565,18 @@ pub fn draw_filtered_effects(
     let [wf, _] = draw.size();
     let w = wf as i32;
     let mut ops = Vec::with_capacity(effects.len() * 2);
-    let mut idx = 0i32;
+    let (mut beneficial_idx, mut other_idx) = (0i32, 0i32);
 
     for e in effects.iter().filter(|e| e.show_icon) {
-        idx += 1;
-        let x = w - 25 * idx;
-        let y = 1;
+        let beneficial = matches!(e.id.category(host), Some(EffectCategory::Beneficial));
+        let slot = if beneficial {
+            beneficial_idx += 1;
+            beneficial_idx
+        } else {
+            other_idx += 1;
+            other_idx
+        };
+        let (x, y) = effect_slot_pos(w, beneficial, slot);
         let bg_name = if e.ambient {
             "hud/effect_background_ambient"
         } else {
