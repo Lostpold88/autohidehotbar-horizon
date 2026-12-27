@@ -19,6 +19,14 @@ impl InactivityMode {
             _ => Self::default(),
         }
     }
+
+    pub fn choice_index(self) -> usize {
+        match self {
+            Self::Nothing => 0,
+            Self::Opacity => 1,
+            Self::Hide => 2,
+        }
+    }
 }
 
 /// Which events re-activate health or hunger.
@@ -35,6 +43,13 @@ impl ActivityTrigger {
             0 => Self::All,
             1 => Self::BelowPercent,
             _ => Self::default(),
+        }
+    }
+
+    pub fn choice_index(self) -> usize {
+        match self {
+            Self::All => 0,
+            Self::BelowPercent => 1,
         }
     }
 }
@@ -55,6 +70,14 @@ impl AirDisplayMode {
             1 => Self::Opacity,
             2 => Self::Hide,
             _ => Self::default(),
+        }
+    }
+
+    pub fn choice_index(self) -> usize {
+        match self {
+            Self::Show => 0,
+            Self::Opacity => 1,
+            Self::Hide => 2,
         }
     }
 }
@@ -79,6 +102,16 @@ impl LocatorDisplayMode {
             3 => Self::OpacityAndNoBackground,
             4 => Self::Hide,
             _ => Self::default(),
+        }
+    }
+
+    pub fn choice_index(self) -> usize {
+        match self {
+            Self::Show => 0,
+            Self::Opacity => 1,
+            Self::NoBackground => 2,
+            Self::OpacityAndNoBackground => 3,
+            Self::Hide => 4,
         }
     }
 }
@@ -106,6 +139,16 @@ impl EffectsHidingMode {
         }
     }
 
+    pub fn choice_index(self) -> usize {
+        match self {
+            Self::Never => 0,
+            Self::Ambient => 1,
+            Self::Infinite => 2,
+            Self::AmbientAndInfinite => 3,
+            Self::All => 4,
+        }
+    }
+
     pub fn should_hide(self, ambient: bool, duration: i32) -> bool {
         let infinite = duration == -1;
         match self {
@@ -116,6 +159,29 @@ impl EffectsHidingMode {
             Self::All => true,
         }
     }
+}
+
+/// Returns `true` when `effect_id` matches any non-empty entry in `blacklist`
+/// (case-insensitive; bare names without a namespace match `minecraft:<name>`).
+pub fn is_effect_blacklisted(effect_id: &str, blacklist: &[String]) -> bool {
+    if blacklist.is_empty() {
+        return false;
+    }
+    let id = effect_id.trim().to_ascii_lowercase();
+    let short = id.strip_prefix("minecraft:");
+    blacklist.iter().any(|raw| {
+        let entry = raw.trim().to_ascii_lowercase();
+        if entry.is_empty() {
+            return false;
+        }
+        if entry == id {
+            return true;
+        }
+        if let Some(s) = short {
+            return entry == s;
+        }
+        false
+    })
 }
 
 /// Snapshot of user settings, bounded to valid ranges.
@@ -143,7 +209,9 @@ pub struct ModConfig {
     pub experience_active_ticks: i32,
     pub hotbar_bg_opacity: f32,
     pub hotbar_sel_opacity: f32,
+    pub hotbar_items_opacity: f32,
     pub stats_opacity: f32,
+    pub locator_opacity: f32,
     pub effects_bg_opacity: f32,
 }
 
@@ -172,7 +240,9 @@ impl Default for ModConfig {
             experience_active_ticks: 60,
             hotbar_bg_opacity: 1.0,
             hotbar_sel_opacity: 1.0,
+            hotbar_items_opacity: 1.0,
             stats_opacity: 1.0,
+            locator_opacity: 1.0,
             effects_bg_opacity: 1.0,
         }
     }
@@ -688,7 +758,7 @@ impl HudTracker {
 
     /// Format a compact stats summary for the optional inventory text overlay.
     pub fn format_stats_lines(&self) -> Vec<String> {
-        let mut lines = Vec::with_capacity(4);
+        let mut lines = Vec::with_capacity(5);
         let hearts = (self.cached_health / 2.0 * 10.0).round() / 10.0;
         let max_hearts = (self.cached_max_health / 2.0 * 10.0).round() / 10.0;
         if self.cached_absorption > 0.0 {
@@ -700,6 +770,9 @@ impl HudTracker {
         lines.push(format!("Food: {}/20", self.cached_food));
         if self.cached_armor > 0 {
             lines.push(format!("Armor: {}", self.cached_armor));
+        }
+        if self.cached_max_air > 0 && self.cached_air < self.cached_max_air {
+            lines.push(format!("Air: {}/{}", self.cached_air.max(0), self.cached_max_air));
         }
         if self.cached_xp_level > 0 {
             lines.push(format!("Level: {}", self.cached_xp_level));
@@ -851,11 +924,53 @@ mod tests {
             cached_absorption: 4.0,
             cached_food: 18,
             cached_armor: 12,
+            cached_air: 150,
+            cached_max_air: 300,
             cached_xp_level: 7,
             ..Default::default()
         };
         let lines = t.format_stats_lines();
-        assert_eq!(lines, vec!["HP: 7.5/10 (+2)", "Food: 18/20", "Armor: 12", "Level: 7"]);
+        assert_eq!(
+            lines,
+            vec![
+                "HP: 7.5/10 (+2)",
+                "Food: 18/20",
+                "Armor: 12",
+                "Air: 150/300",
+                "Level: 7"
+            ]
+        );
+    }
+
+    #[test]
+    fn effect_blacklist_matching() {
+        let list = vec![
+            "night_vision".to_owned(),
+            "  MINECRAFT:Speed ".to_owned(),
+            "mymod:glow".to_owned(),
+            "".to_owned(),
+        ];
+        assert!(is_effect_blacklisted("minecraft:night_vision", &list));
+        assert!(is_effect_blacklisted("minecraft:speed", &list));
+        assert!(is_effect_blacklisted("mymod:glow", &list));
+        assert!(!is_effect_blacklisted("other:night_vision", &list));
+        assert!(!is_effect_blacklisted("minecraft:haste", &list));
+        assert!(!is_effect_blacklisted("minecraft:speed", &[]));
+    }
+
+    #[test]
+    fn choice_index_round_trips() {
+        for i in 0..3 {
+            assert_eq!(InactivityMode::from_choice(i).choice_index(), i as usize);
+            assert_eq!(AirDisplayMode::from_choice(i).choice_index(), i as usize);
+        }
+        for i in 0..2 {
+            assert_eq!(ActivityTrigger::from_choice(i).choice_index(), i as usize);
+        }
+        for i in 0..5 {
+            assert_eq!(LocatorDisplayMode::from_choice(i).choice_index(), i as usize);
+            assert_eq!(EffectsHidingMode::from_choice(i).choice_index(), i as usize);
+        }
     }
 
     #[test]
@@ -866,7 +981,9 @@ mod tests {
         assert!(d.show_held_item_tooltips);
         assert_eq!(d.hotbar_bg_opacity, 1.0);
         assert_eq!(d.hotbar_sel_opacity, 1.0);
+        assert_eq!(d.hotbar_items_opacity, 1.0);
         assert_eq!(d.stats_opacity, 1.0);
+        assert_eq!(d.locator_opacity, 1.0);
         assert_eq!(d.effects_bg_opacity, 1.0);
     }
 

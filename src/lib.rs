@@ -5,8 +5,8 @@ mod hud_draw;
 mod rules;
 
 use crate::rules::{
-    EffectsHidingMode, FNV_OFFSET_BASIS, HudTracker, InactivityMode, ModConfig, Visibility,
-    air_visibility, element_visibility, fnv_hash_update, locator_alphas,
+    EffectsHidingMode, FNV_OFFSET_BASIS, HudTracker, ModConfig, Visibility, air_visibility,
+    element_visibility, fnv_hash_update, is_effect_blacklisted, locator_alphas,
 };
 use mod_api::{
     self, ClientHost, ClientTickPostEvent, ContextualBar, Flow, GuiDraw, GuiLayerPreEvent, Hand,
@@ -20,6 +20,7 @@ const MOD_ID: &str = "autohidehotbar";
 #[derive(Default)]
 struct State {
     config: ModConfig,
+    effects_blacklist: Vec<String>,
     config_loaded: bool,
     tracker: HudTracker,
     last_tick: i32,
@@ -33,6 +34,7 @@ fn state() -> &'static Mutex<State> {
 fn ensure_config(st: &mut State, host: &dyn ClientHost) {
     if !st.config_loaded {
         st.config = config::load_config(host);
+        st.effects_blacklist = config::load_effects_blacklist(host);
         st.config_loaded = true;
     }
 }
@@ -76,12 +78,14 @@ impl Hooks for Mod {
                 && let Ok(mut st) = state().lock()
             {
                 st.config = config::reset_all(host);
+                st.effects_blacklist.clear();
                 st.config_loaded = true;
             }
             return;
         }
         if let Ok(mut st) = state().lock() {
             st.config = config::load_config(host);
+            st.effects_blacklist = config::load_effects_blacklist(host);
             st.config_loaded = true;
         }
     }
@@ -142,22 +146,20 @@ impl Hooks for Mod {
                 let bg_vis = element_visibility(hotbar_active, cfg.hotbar_mode, cfg.hotbar_bg_opacity);
                 let sel_vis =
                     element_visibility(hotbar_active, cfg.hotbar_mode, cfg.hotbar_sel_opacity);
+                let items_vis =
+                    element_visibility(hotbar_active, cfg.hotbar_mode, cfg.hotbar_items_opacity);
 
-                // In Nothing mode at default full opacity, let vanilla draw untouched.
-                if matches!(cfg.hotbar_mode, InactivityMode::Nothing)
-                    && matches!(bg_vis, Visibility::Full)
-                    && matches!(sel_vis, Visibility::Full)
-                {
+                // Leave vanilla untouched when every hotbar part is at full opacity.
+                if matches!(
+                    (bg_vis, sel_vis, items_vis),
+                    (Visibility::Full, Visibility::Full, Visibility::Full)
+                ) {
                     return Flow::Continue;
                 }
-                // Active state in Opacity or Hide mode with full opacity -> vanilla draw.
-                if hotbar_active
-                    && matches!(bg_vis, Visibility::Full)
-                    && matches!(sel_vis, Visibility::Full)
-                {
-                    return Flow::Continue;
-                }
-                if matches!(bg_vis, Visibility::Hidden) && matches!(sel_vis, Visibility::Hidden) {
+                if matches!(
+                    (bg_vis, sel_vis, items_vis),
+                    (Visibility::Hidden, Visibility::Hidden, Visibility::Hidden)
+                ) {
                     return Flow::Cancel;
                 }
 
@@ -172,6 +174,7 @@ impl Hooks for Mod {
                         offhand.as_ref(),
                         bg_vis.alpha(),
                         sel_vis.alpha(),
+                        items_vis.alpha(),
                     );
                 }
                 Flow::Cancel
@@ -199,7 +202,7 @@ impl Hooks for Mod {
                         Flow::Continue
                     }
                 }
-                ContextualBar::Locator => match locator_alphas(cfg.locator_mode, cfg.stats_opacity) {
+                ContextualBar::Locator => match locator_alphas(cfg.locator_mode, cfg.locator_opacity) {
                     None => Flow::Continue,
                     Some((bg_alpha, dot_alpha)) if bg_alpha <= 0.001 && dot_alpha <= 0.001 => {
                         Flow::Cancel
@@ -226,13 +229,18 @@ impl Hooks for Mod {
                 _ => Flow::Continue,
             },
             "minecraft:effects" => {
-                if matches!(cfg.effects_mode, EffectsHidingMode::Never)
-                    && cfg.effects_bg_opacity >= 0.999
-                {
-                    return Flow::Continue;
-                }
                 if matches!(cfg.effects_mode, EffectsHidingMode::All) {
                     return Flow::Cancel;
+                }
+                let blacklist = match state().lock() {
+                    Ok(st) => st.effects_blacklist.clone(),
+                    Err(_) => Vec::new(),
+                };
+                if matches!(cfg.effects_mode, EffectsHidingMode::Never)
+                    && cfg.effects_bg_opacity >= 0.999
+                    && blacklist.is_empty()
+                {
+                    return Flow::Continue;
                 }
                 let Some(player) = host.local_player() else {
                     return Flow::Continue;
@@ -245,7 +253,10 @@ impl Hooks for Mod {
                 };
                 let kept: Vec<_> = effects
                     .into_iter()
-                    .filter(|e| !cfg.effects_mode.should_hide(e.ambient, e.duration))
+                    .filter(|e| {
+                        !cfg.effects_mode.should_hide(e.ambient, e.duration)
+                            && !is_effect_blacklisted(&e.id.id(host), &blacklist)
+                    })
                     .collect();
                 hud_draw::draw_filtered_effects(host, event.draw, &kept, cfg.effects_bg_opacity);
                 Flow::Cancel

@@ -8,10 +8,12 @@ use mod_api::{ClientHost, Registrar, SettingSpec};
 
 const MOD_ID: &str = "autohidehotbar";
 
-const CAT_GENERAL: &str = "autohidehotbar.category.general";
-const CAT_TIMINGS: &str = "autohidehotbar.category.timings";
-const CAT_OPACITY: &str = "autohidehotbar.category.opacity";
-const CAT_RESET: &str = "autohidehotbar.category.reset";
+const CAT_HOTBAR: &str = "autohidehotbar.category.hotbar";
+const CAT_STATUS_BARS: &str = "autohidehotbar.category.status_bars";
+const CAT_CONTEXT_EFFECTS: &str = "autohidehotbar.category.context_and_effects";
+const CAT_INVENTORY_RESET: &str = "autohidehotbar.category.inventory_and_reset";
+
+const MAX_EFFECT_ID_LEN: usize = 128;
 
 pub mod keys {
     pub const HOTBAR_MODE: &str = "hotbar_mode";
@@ -22,6 +24,7 @@ pub mod keys {
     pub const LOCATOR_MODE: &str = "locator_mode";
     pub const AIR_MODE: &str = "air_mode";
     pub const EFFECTS_MODE: &str = "effects_mode";
+    pub const EFFECTS_BLACKLIST: &str = "effects_blacklist";
     pub const HEALTH_BELOW_PERCENT: &str = "health_below_percent";
     pub const HUNGER_BELOW_PERCENT: &str = "hunger_below_percent";
     pub const HEALTH_TRIGGER: &str = "health_trigger";
@@ -38,7 +41,9 @@ pub mod keys {
 
     pub const HOTBAR_BG_OPACITY: &str = "hotbar_bg_opacity";
     pub const HOTBAR_SEL_OPACITY: &str = "hotbar_sel_opacity";
+    pub const HOTBAR_ITEMS_OPACITY: &str = "hotbar_items_opacity";
     pub const STATS_OPACITY: &str = "stats_opacity";
+    pub const LOCATOR_OPACITY: &str = "locator_opacity";
     pub const EFFECTS_BG_OPACITY: &str = "effects_bg_opacity";
 
     pub const RESET_DEFAULTS: &str = "reset_defaults";
@@ -87,178 +92,21 @@ fn register_in(r: &mut dyn Registrar, category: &str, spec: SettingSpec) {
 pub fn register_all(r: &mut dyn Registrar) {
     let d = ModConfig::default();
 
-    // General
+    // Hotbar
     register_in(
         r,
-        CAT_GENERAL,
+        CAT_HOTBAR,
         SettingSpec::choice(
             keys::HOTBAR_MODE,
             "autohidehotbar.setting.hotbar_mode",
             INACTIVITY_OPTIONS.iter().copied(),
-            2,
+            d.hotbar_mode.choice_index(),
         )
         .tooltip("autohidehotbar.setting.hotbar_mode.tooltip"),
     );
     register_in(
         r,
-        CAT_GENERAL,
-        SettingSpec::choice(
-            keys::HEALTH_MODE,
-            "autohidehotbar.setting.health_mode",
-            INACTIVITY_OPTIONS.iter().copied(),
-            2,
-        )
-        .tooltip("autohidehotbar.setting.health_mode.tooltip"),
-    );
-    register_in(
-        r,
-        CAT_GENERAL,
-        SettingSpec::choice(
-            keys::HUNGER_MODE,
-            "autohidehotbar.setting.hunger_mode",
-            INACTIVITY_OPTIONS.iter().copied(),
-            2,
-        )
-        .tooltip("autohidehotbar.setting.hunger_mode.tooltip"),
-    );
-    register_in(
-        r,
-        CAT_GENERAL,
-        SettingSpec::choice(
-            keys::ARMOR_MODE,
-            "autohidehotbar.setting.armor_mode",
-            INACTIVITY_OPTIONS.iter().copied(),
-            2,
-        )
-        .tooltip("autohidehotbar.setting.armor_mode.tooltip"),
-    );
-    register_in(
-        r,
-        CAT_GENERAL,
-        SettingSpec::choice(
-            keys::EXPERIENCE_MODE,
-            "autohidehotbar.setting.experience_mode",
-            INACTIVITY_OPTIONS.iter().copied(),
-            2,
-        )
-        .tooltip("autohidehotbar.setting.experience_mode.tooltip"),
-    );
-    register_in(
-        r,
-        CAT_GENERAL,
-        SettingSpec::choice(
-            keys::LOCATOR_MODE,
-            "autohidehotbar.setting.locator_mode",
-            LOCATOR_OPTIONS.iter().copied(),
-            0,
-        )
-        .tooltip("autohidehotbar.setting.locator_mode.tooltip"),
-    );
-    register_in(
-        r,
-        CAT_GENERAL,
-        SettingSpec::choice(
-            keys::AIR_MODE,
-            "autohidehotbar.setting.air_mode",
-            AIR_OPTIONS.iter().copied(),
-            0,
-        )
-        .tooltip("autohidehotbar.setting.air_mode.tooltip"),
-    );
-    register_in(
-        r,
-        CAT_GENERAL,
-        SettingSpec::choice(
-            keys::EFFECTS_MODE,
-            "autohidehotbar.setting.effects_mode",
-            EFFECTS_OPTIONS.iter().copied(),
-            0,
-        )
-        .tooltip("autohidehotbar.setting.effects_mode.tooltip"),
-    );
-    register_in(
-        r,
-        CAT_GENERAL,
-        SettingSpec::range(
-            keys::HEALTH_BELOW_PERCENT,
-            "autohidehotbar.setting.health_below_percent",
-            0.0,
-            100.0,
-            5.0,
-            f64::from(d.health_below_percent),
-        )
-        .tooltip("autohidehotbar.setting.health_below_percent.tooltip"),
-    );
-    register_in(
-        r,
-        CAT_GENERAL,
-        SettingSpec::range(
-            keys::HUNGER_BELOW_PERCENT,
-            "autohidehotbar.setting.hunger_below_percent",
-            0.0,
-            100.0,
-            5.0,
-            f64::from(d.hunger_below_percent),
-        )
-        .tooltip("autohidehotbar.setting.hunger_below_percent.tooltip"),
-    );
-    register_in(
-        r,
-        CAT_GENERAL,
-        SettingSpec::choice(
-            keys::HEALTH_TRIGGER,
-            "autohidehotbar.setting.health_trigger",
-            TRIGGER_OPTIONS.iter().copied(),
-            0,
-        )
-        .tooltip("autohidehotbar.setting.health_trigger.tooltip"),
-    );
-    register_in(
-        r,
-        CAT_GENERAL,
-        SettingSpec::choice(
-            keys::HUNGER_TRIGGER,
-            "autohidehotbar.setting.hunger_trigger",
-            TRIGGER_OPTIONS.iter().copied(),
-            0,
-        )
-        .tooltip("autohidehotbar.setting.hunger_trigger.tooltip"),
-    );
-    register_in(
-        r,
-        CAT_GENERAL,
-        SettingSpec::toggle(
-            keys::SHOW_HELD_ITEM_TOOLTIPS,
-            "autohidehotbar.setting.show_held_item_tooltips",
-            d.show_held_item_tooltips,
-        )
-        .tooltip("autohidehotbar.setting.show_held_item_tooltips.tooltip"),
-    );
-    register_in(
-        r,
-        CAT_GENERAL,
-        SettingSpec::toggle(
-            keys::SHOW_CUSTOM_STATS,
-            "autohidehotbar.setting.show_custom_stats",
-            d.show_custom_stats,
-        )
-        .tooltip("autohidehotbar.setting.show_custom_stats.tooltip"),
-    );
-    register_in(
-        r,
-        CAT_GENERAL,
-        SettingSpec::toggle(
-            keys::HIDE_JUMP_BAR_IDLE,
-            "autohidehotbar.setting.hide_jump_bar_idle",
-            d.hide_jump_bar_idle,
-        )
-        .tooltip("autohidehotbar.setting.hide_jump_bar_idle.tooltip"),
-    );
-
-    // Timings
-    register_in(
-        r,
-        CAT_TIMINGS,
+        CAT_HOTBAR,
         SettingSpec::range(
             keys::HOTBAR_ACTIVE_MS,
             "autohidehotbar.setting.hotbar_active_ms",
@@ -271,116 +119,310 @@ pub fn register_all(r: &mut dyn Registrar) {
     );
     register_in(
         r,
-        CAT_TIMINGS,
-        SettingSpec::range(
-            keys::HEALTH_ACTIVE_TICKS,
-            "autohidehotbar.setting.health_active_ticks",
-            0.0,
-            600.0,
-            10.0,
-            f64::from(d.health_active_ticks),
-        )
-        .tooltip("autohidehotbar.setting.health_active_ticks.tooltip"),
-    );
-    register_in(
-        r,
-        CAT_TIMINGS,
-        SettingSpec::range(
-            keys::FOOD_ACTIVE_TICKS,
-            "autohidehotbar.setting.food_active_ticks",
-            0.0,
-            600.0,
-            10.0,
-            f64::from(d.food_active_ticks),
-        )
-        .tooltip("autohidehotbar.setting.food_active_ticks.tooltip"),
-    );
-    register_in(
-        r,
-        CAT_TIMINGS,
-        SettingSpec::range(
-            keys::ARMOR_ACTIVE_TICKS,
-            "autohidehotbar.setting.armor_active_ticks",
-            0.0,
-            600.0,
-            10.0,
-            f64::from(d.armor_active_ticks),
-        )
-        .tooltip("autohidehotbar.setting.armor_active_ticks.tooltip"),
-    );
-    register_in(
-        r,
-        CAT_TIMINGS,
-        SettingSpec::range(
-            keys::EXPERIENCE_ACTIVE_TICKS,
-            "autohidehotbar.setting.experience_active_ticks",
-            0.0,
-            600.0,
-            10.0,
-            f64::from(d.experience_active_ticks),
-        )
-        .tooltip("autohidehotbar.setting.experience_active_ticks.tooltip"),
-    );
-
-    // Opacity
-    register_in(
-        r,
-        CAT_OPACITY,
+        CAT_HOTBAR,
         SettingSpec::range(
             keys::HOTBAR_BG_OPACITY,
             "autohidehotbar.setting.hotbar_bg_opacity",
             0.0,
             100.0,
-            5.0,
+            1.0,
             f64::from((d.hotbar_bg_opacity * 100.0).round()),
         )
         .tooltip("autohidehotbar.setting.hotbar_bg_opacity.tooltip"),
     );
     register_in(
         r,
-        CAT_OPACITY,
+        CAT_HOTBAR,
         SettingSpec::range(
             keys::HOTBAR_SEL_OPACITY,
             "autohidehotbar.setting.hotbar_sel_opacity",
             0.0,
             100.0,
-            5.0,
+            1.0,
             f64::from((d.hotbar_sel_opacity * 100.0).round()),
         )
         .tooltip("autohidehotbar.setting.hotbar_sel_opacity.tooltip"),
     );
     register_in(
         r,
-        CAT_OPACITY,
+        CAT_HOTBAR,
+        SettingSpec::range(
+            keys::HOTBAR_ITEMS_OPACITY,
+            "autohidehotbar.setting.hotbar_items_opacity",
+            0.0,
+            100.0,
+            1.0,
+            f64::from((d.hotbar_items_opacity * 100.0).round()),
+        )
+        .tooltip("autohidehotbar.setting.hotbar_items_opacity.tooltip"),
+    );
+    register_in(
+        r,
+        CAT_HOTBAR,
+        SettingSpec::toggle(
+            keys::SHOW_HELD_ITEM_TOOLTIPS,
+            "autohidehotbar.setting.show_held_item_tooltips",
+            d.show_held_item_tooltips,
+        )
+        .tooltip("autohidehotbar.setting.show_held_item_tooltips.tooltip"),
+    );
+
+    // Status bars (Health, Hunger, Armor)
+    register_in(
+        r,
+        CAT_STATUS_BARS,
+        SettingSpec::choice(
+            keys::HEALTH_MODE,
+            "autohidehotbar.setting.health_mode",
+            INACTIVITY_OPTIONS.iter().copied(),
+            d.health_mode.choice_index(),
+        )
+        .tooltip("autohidehotbar.setting.health_mode.tooltip"),
+    );
+    register_in(
+        r,
+        CAT_STATUS_BARS,
+        SettingSpec::choice(
+            keys::HEALTH_TRIGGER,
+            "autohidehotbar.setting.health_trigger",
+            TRIGGER_OPTIONS.iter().copied(),
+            d.health_trigger.choice_index(),
+        )
+        .tooltip("autohidehotbar.setting.health_trigger.tooltip"),
+    );
+    register_in(
+        r,
+        CAT_STATUS_BARS,
+        SettingSpec::range(
+            keys::HEALTH_BELOW_PERCENT,
+            "autohidehotbar.setting.health_below_percent",
+            0.0,
+            100.0,
+            5.0,
+            f64::from(d.health_below_percent),
+        )
+        .tooltip("autohidehotbar.setting.health_below_percent.tooltip"),
+    );
+    register_in(
+        r,
+        CAT_STATUS_BARS,
+        SettingSpec::range(
+            keys::HEALTH_ACTIVE_TICKS,
+            "autohidehotbar.setting.health_active_ticks",
+            0.0,
+            600.0,
+            5.0,
+            f64::from(d.health_active_ticks),
+        )
+        .tooltip("autohidehotbar.setting.health_active_ticks.tooltip"),
+    );
+    register_in(
+        r,
+        CAT_STATUS_BARS,
+        SettingSpec::choice(
+            keys::HUNGER_MODE,
+            "autohidehotbar.setting.hunger_mode",
+            INACTIVITY_OPTIONS.iter().copied(),
+            d.hunger_mode.choice_index(),
+        )
+        .tooltip("autohidehotbar.setting.hunger_mode.tooltip"),
+    );
+    register_in(
+        r,
+        CAT_STATUS_BARS,
+        SettingSpec::choice(
+            keys::HUNGER_TRIGGER,
+            "autohidehotbar.setting.hunger_trigger",
+            TRIGGER_OPTIONS.iter().copied(),
+            d.hunger_trigger.choice_index(),
+        )
+        .tooltip("autohidehotbar.setting.hunger_trigger.tooltip"),
+    );
+    register_in(
+        r,
+        CAT_STATUS_BARS,
+        SettingSpec::range(
+            keys::HUNGER_BELOW_PERCENT,
+            "autohidehotbar.setting.hunger_below_percent",
+            0.0,
+            100.0,
+            5.0,
+            f64::from(d.hunger_below_percent),
+        )
+        .tooltip("autohidehotbar.setting.hunger_below_percent.tooltip"),
+    );
+    register_in(
+        r,
+        CAT_STATUS_BARS,
+        SettingSpec::range(
+            keys::FOOD_ACTIVE_TICKS,
+            "autohidehotbar.setting.food_active_ticks",
+            0.0,
+            600.0,
+            5.0,
+            f64::from(d.food_active_ticks),
+        )
+        .tooltip("autohidehotbar.setting.food_active_ticks.tooltip"),
+    );
+    register_in(
+        r,
+        CAT_STATUS_BARS,
+        SettingSpec::choice(
+            keys::ARMOR_MODE,
+            "autohidehotbar.setting.armor_mode",
+            INACTIVITY_OPTIONS.iter().copied(),
+            d.armor_mode.choice_index(),
+        )
+        .tooltip("autohidehotbar.setting.armor_mode.tooltip"),
+    );
+    register_in(
+        r,
+        CAT_STATUS_BARS,
+        SettingSpec::range(
+            keys::ARMOR_ACTIVE_TICKS,
+            "autohidehotbar.setting.armor_active_ticks",
+            0.0,
+            600.0,
+            5.0,
+            f64::from(d.armor_active_ticks),
+        )
+        .tooltip("autohidehotbar.setting.armor_active_ticks.tooltip"),
+    );
+    register_in(
+        r,
+        CAT_STATUS_BARS,
         SettingSpec::range(
             keys::STATS_OPACITY,
             "autohidehotbar.setting.stats_opacity",
             0.0,
             100.0,
-            5.0,
+            1.0,
             f64::from((d.stats_opacity * 100.0).round()),
         )
         .tooltip("autohidehotbar.setting.stats_opacity.tooltip"),
     );
+
+    // Contextual bars & effects
     register_in(
         r,
-        CAT_OPACITY,
+        CAT_CONTEXT_EFFECTS,
+        SettingSpec::choice(
+            keys::EXPERIENCE_MODE,
+            "autohidehotbar.setting.experience_mode",
+            INACTIVITY_OPTIONS.iter().copied(),
+            d.experience_mode.choice_index(),
+        )
+        .tooltip("autohidehotbar.setting.experience_mode.tooltip"),
+    );
+    register_in(
+        r,
+        CAT_CONTEXT_EFFECTS,
+        SettingSpec::range(
+            keys::EXPERIENCE_ACTIVE_TICKS,
+            "autohidehotbar.setting.experience_active_ticks",
+            0.0,
+            600.0,
+            5.0,
+            f64::from(d.experience_active_ticks),
+        )
+        .tooltip("autohidehotbar.setting.experience_active_ticks.tooltip"),
+    );
+    register_in(
+        r,
+        CAT_CONTEXT_EFFECTS,
+        SettingSpec::toggle(
+            keys::HIDE_JUMP_BAR_IDLE,
+            "autohidehotbar.setting.hide_jump_bar_idle",
+            d.hide_jump_bar_idle,
+        )
+        .tooltip("autohidehotbar.setting.hide_jump_bar_idle.tooltip"),
+    );
+    register_in(
+        r,
+        CAT_CONTEXT_EFFECTS,
+        SettingSpec::choice(
+            keys::LOCATOR_MODE,
+            "autohidehotbar.setting.locator_mode",
+            LOCATOR_OPTIONS.iter().copied(),
+            d.locator_mode.choice_index(),
+        )
+        .tooltip("autohidehotbar.setting.locator_mode.tooltip"),
+    );
+    register_in(
+        r,
+        CAT_CONTEXT_EFFECTS,
+        SettingSpec::range(
+            keys::LOCATOR_OPACITY,
+            "autohidehotbar.setting.locator_opacity",
+            0.0,
+            100.0,
+            1.0,
+            f64::from((d.locator_opacity * 100.0).round()),
+        )
+        .tooltip("autohidehotbar.setting.locator_opacity.tooltip"),
+    );
+    register_in(
+        r,
+        CAT_CONTEXT_EFFECTS,
+        SettingSpec::choice(
+            keys::AIR_MODE,
+            "autohidehotbar.setting.air_mode",
+            AIR_OPTIONS.iter().copied(),
+            d.air_mode.choice_index(),
+        )
+        .tooltip("autohidehotbar.setting.air_mode.tooltip"),
+    );
+    register_in(
+        r,
+        CAT_CONTEXT_EFFECTS,
+        SettingSpec::choice(
+            keys::EFFECTS_MODE,
+            "autohidehotbar.setting.effects_mode",
+            EFFECTS_OPTIONS.iter().copied(),
+            d.effects_mode.choice_index(),
+        )
+        .tooltip("autohidehotbar.setting.effects_mode.tooltip"),
+    );
+    register_in(
+        r,
+        CAT_CONTEXT_EFFECTS,
         SettingSpec::range(
             keys::EFFECTS_BG_OPACITY,
             "autohidehotbar.setting.effects_bg_opacity",
             0.0,
             100.0,
-            5.0,
+            1.0,
             f64::from((d.effects_bg_opacity * 100.0).round()),
         )
         .tooltip("autohidehotbar.setting.effects_bg_opacity.tooltip"),
     );
-
-    // Reset action (Horizon SDK 7ec3f5b has no button SettingKind, so toggling this resets all
-    // values and flips itself back off).
     register_in(
         r,
-        CAT_RESET,
+        CAT_CONTEXT_EFFECTS,
+        SettingSpec::text_list(
+            keys::EFFECTS_BLACKLIST,
+            "autohidehotbar.setting.effects_blacklist",
+            Vec::<String>::new(),
+            MAX_EFFECT_ID_LEN,
+        )
+        .tooltip("autohidehotbar.setting.effects_blacklist.tooltip"),
+    );
+
+    // Inventory & reset action (Horizon has no button SettingKind yet, so toggling this resets
+    // all values and flips itself back off).
+    register_in(
+        r,
+        CAT_INVENTORY_RESET,
+        SettingSpec::toggle(
+            keys::SHOW_CUSTOM_STATS,
+            "autohidehotbar.setting.show_custom_stats",
+            d.show_custom_stats,
+        )
+        .tooltip("autohidehotbar.setting.show_custom_stats.tooltip"),
+    );
+    register_in(
+        r,
+        CAT_INVENTORY_RESET,
         SettingSpec::toggle(
             keys::RESET_DEFAULTS,
             "autohidehotbar.setting.reset_defaults",
@@ -394,14 +436,24 @@ pub fn register_all(r: &mut dyn Registrar) {
 pub fn reset_all(host: &dyn ClientHost) -> ModConfig {
     let d = ModConfig::default();
     let defaults: &[(&str, String)] = &[
-        (keys::HOTBAR_MODE, "2".to_owned()),
-        (keys::HEALTH_MODE, "2".to_owned()),
-        (keys::HUNGER_MODE, "2".to_owned()),
-        (keys::ARMOR_MODE, "2".to_owned()),
-        (keys::EXPERIENCE_MODE, "2".to_owned()),
-        (keys::LOCATOR_MODE, "0".to_owned()),
-        (keys::AIR_MODE, "0".to_owned()),
-        (keys::EFFECTS_MODE, "0".to_owned()),
+        (keys::HOTBAR_MODE, d.hotbar_mode.choice_index().to_string()),
+        (keys::HEALTH_MODE, d.health_mode.choice_index().to_string()),
+        (keys::HUNGER_MODE, d.hunger_mode.choice_index().to_string()),
+        (keys::ARMOR_MODE, d.armor_mode.choice_index().to_string()),
+        (
+            keys::EXPERIENCE_MODE,
+            d.experience_mode.choice_index().to_string(),
+        ),
+        (
+            keys::LOCATOR_MODE,
+            d.locator_mode.choice_index().to_string(),
+        ),
+        (keys::AIR_MODE, d.air_mode.choice_index().to_string()),
+        (
+            keys::EFFECTS_MODE,
+            d.effects_mode.choice_index().to_string(),
+        ),
+        (keys::EFFECTS_BLACKLIST, String::new()),
         (
             keys::HEALTH_BELOW_PERCENT,
             f64::from(d.health_below_percent).to_string(),
@@ -410,8 +462,14 @@ pub fn reset_all(host: &dyn ClientHost) -> ModConfig {
             keys::HUNGER_BELOW_PERCENT,
             f64::from(d.hunger_below_percent).to_string(),
         ),
-        (keys::HEALTH_TRIGGER, "0".to_owned()),
-        (keys::HUNGER_TRIGGER, "0".to_owned()),
+        (
+            keys::HEALTH_TRIGGER,
+            d.health_trigger.choice_index().to_string(),
+        ),
+        (
+            keys::HUNGER_TRIGGER,
+            d.hunger_trigger.choice_index().to_string(),
+        ),
         (
             keys::SHOW_HELD_ITEM_TOOLTIPS,
             d.show_held_item_tooltips.to_string(),
@@ -444,8 +502,16 @@ pub fn reset_all(host: &dyn ClientHost) -> ModConfig {
             f64::from((d.hotbar_sel_opacity * 100.0).round()).to_string(),
         ),
         (
+            keys::HOTBAR_ITEMS_OPACITY,
+            f64::from((d.hotbar_items_opacity * 100.0).round()).to_string(),
+        ),
+        (
             keys::STATS_OPACITY,
             f64::from((d.stats_opacity * 100.0).round()).to_string(),
+        ),
+        (
+            keys::LOCATOR_OPACITY,
+            f64::from((d.locator_opacity * 100.0).round()).to_string(),
         ),
         (
             keys::EFFECTS_BG_OPACITY,
@@ -457,6 +523,14 @@ pub fn reset_all(host: &dyn ClientHost) -> ModConfig {
         host.set_setting(MOD_ID, key, value);
     }
     d
+}
+
+pub fn load_effects_blacklist(host: &dyn ClientHost) -> Vec<String> {
+    host.setting_text_list(keys::EFFECTS_BLACKLIST)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|entry| !entry.trim().is_empty())
+        .collect()
 }
 
 pub fn load_config(host: &dyn ClientHost) -> ModConfig {
@@ -561,9 +635,21 @@ pub fn load_config(host: &dyn ClientHost) -> ModConfig {
             0.0,
             100.0,
         )),
+        hotbar_items_opacity: percent_to_opacity(num(
+            keys::HOTBAR_ITEMS_OPACITY,
+            f64::from(d.hotbar_items_opacity * 100.0),
+            0.0,
+            100.0,
+        )),
         stats_opacity: percent_to_opacity(num(
             keys::STATS_OPACITY,
             f64::from(d.stats_opacity * 100.0),
+            0.0,
+            100.0,
+        )),
+        locator_opacity: percent_to_opacity(num(
+            keys::LOCATOR_OPACITY,
+            f64::from(d.locator_opacity * 100.0),
             0.0,
             100.0,
         )),

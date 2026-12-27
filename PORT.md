@@ -26,7 +26,7 @@ Proof: `rule:test_name`, `host:test_name`, `played:BUILD what was seen`.
 | B9 | Effects hiding mode (`Never`, `Ambient`, `Infinite`, `AmbientAndInfinite`, `All`), `effectsBackgroundOpacity`, and beneficial/harmful row split | docs:README.md, data:en_us.json | `gui_layer_pre` (`minecraft:effects`), `living_effects()`, `EffectKey::category(host)` | rule:effects_filtering, rule:effect_rows_split_beneficial_and_harmful | adapted |
 | B10 | Hide held item tooltips (`showHeldItemTooltips`, default on) | docs:README.md, data:en_us.json | `gui_layer_pre` (`minecraft:selected_item_name`) | | coded |
 | B11 | Stats visible while inventory is open; optional custom text stats overlay (`showCustomStatsDisplay`) | docs:README.md, data:en_us.json | `screen_render_post`, `observed_screen_id()` | rule:inventory_stats_formatting | coded |
-| B12 | Opacity settings (`hotbarBackgroundOpacity`, `hotbarSelectionOpacity`, `hotbarStatsOpacity`, `effectsBackgroundOpacity`) | data:en_us.json | `Registrar::register_setting`, `SettingKind::Range` | rule:opacity_and_element_visibility | adapted |
+| B12 | Opacity settings (`hotbarBackgroundOpacity`, `hotbarSelectionOpacity`, `hotbarItemsOpacity`, `hotbarStatsOpacity`, `locatorOpacity`, `effectsBackgroundOpacity`) in 1% steps | data:en_us.json | `Registrar::register_setting`, `SettingKind::Range` | rule:opacity_and_element_visibility | adapted |
 | B13 | Default timings, thresholds, and opacities | assumed:not specified in README.md or en_us.json | `src/config.rs` | rule:defaults_in_range | adapted |
 
 ## Libraries
@@ -46,7 +46,7 @@ Proof: `rule:test_name`, `host:test_name`, `played:BUILD what was seen`.
 
 | Build | `check` and `fits` | Tests | Played |
 |---|---|---|---|
-| `050b304` | built `autohidehotbar.hmod` (4,221,855 bytes, SHA-256 `1a1c8c034a2e295febba5840ee1f0e4183b0eb482f9ca407b5118062306278b6`), root `icon.png` included, `check <.hmod>` OK, `fits <.hmod>` `made for 050b304` | 12/12 unit tests passed, clippy clean | installed into `horizon-mods/`; not yet played on `050b304` |
+| `050b304` | built `autohidehotbar.hmod` (4,224,062 bytes, SHA-256 `73d113c9940e978839789d80db025a6a448375c67d21de0df06505d8123abcce`), root `icon.png` included, `check <.hmod>` OK, `fits <.hmod>` `made for 050b304` | 14/14 unit tests passed, clippy clean | installed into `horizon-mods/`; not yet played on `050b304` |
 | `fe2aeab` | built `autohidehotbar.hmod` (4,123,604 bytes, SHA-256 `445da676caf96339b9efe0d698ac7e28b26896eb745316e1e49c74c6850bba7a`), `check <.hmod>` OK, `fits <.hmod>` `made for fe2aeab` | 10/10 unit tests passed, clippy clean | installed into `horizon-mods/`; not yet played on `fe2aeab` |
 | `c666da0` | built `autohidehotbar.hmod` (3,833,754 bytes, SHA-256 `7847a97cd723e7193673f66d8f6bd67db8cebf45a35540ecbfd75b8355373483`), `check <.hmod>` OK, `fits <.hmod>` `made for c666da0` | 10/10 unit tests passed | installed into `horizon-mods/`; not yet played on `c666da0` |
 | `7ec3f5b` | built `autohidehotbar.hmod` (3,365,402 bytes, SHA-256 `528da139c97845c804cca6f3efcee21c3131b075852d2ac1239fa7f825c701ee`), `check <.hmod>` OK | 10/10 unit tests passed, clippy clean | earlier build played (opacity bug fixed) |
@@ -56,4 +56,3 @@ Proof: `rule:test_name`, `host:test_name`, `played:BUILD what was seen`.
 | What | What goes wrong if nobody returns to it |
 |---|---|
 | Custom locator bar styles | Non-default `waypoint_style/*.json` assets fall back to `default_0..3` distance sprites |
-| Hotbar item icon alpha coupling | Item icons currently use `bg_alpha.max(sel_alpha)` rather than separate per-slot vs. selected opacity |

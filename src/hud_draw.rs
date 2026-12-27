@@ -276,6 +276,7 @@ pub fn draw_dimmed_hotbar(
     offhand: Option<&ItemStack>,
     bg_alpha: f32,
     sel_alpha: f32,
+    item_alpha: f32,
 ) {
     let [wf, hf] = draw.size();
     let (w, h) = (wf as i32, hf as i32);
@@ -313,8 +314,7 @@ pub fn draw_dimmed_hotbar(
         let _ = draw.gui_paint(&ops);
     }
 
-    // Draw item icons with matching opacity when hotbar isn't fully transparent
-    let item_alpha = bg_alpha.max(sel_alpha);
+    // Draw item icons with their dedicated opacity when visible.
     if item_alpha > 0.001 {
         let tint = tint_argb(WHITE, item_alpha);
         let draw_item = |draw: &mut dyn DrawContext, stack: &ItemStack, at: [f32; 2]| {
