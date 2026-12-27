@@ -46,7 +46,7 @@ Proof: `rule:test_name`, `host:test_name`, `played:BUILD what was seen`.
 
 | Build | `check` and `fits` | Tests | Played |
 |---|---|---|---|
-| `050b304` | built `autohidehotbar.hmod` (4,214,987 bytes, SHA-256 `f149ad7136f5f01d0a32ba61b0d4e90daca413e19794db93a752c32c10bd5245`), `check <.hmod>` OK, `fits <.hmod>` `made for 050b304` | 12/12 unit tests passed, clippy clean | installed into `horizon-mods/`; not yet played on `050b304` |
+| `050b304` | built `autohidehotbar.hmod` (4,221,855 bytes, SHA-256 `1a1c8c034a2e295febba5840ee1f0e4183b0eb482f9ca407b5118062306278b6`), root `icon.png` included, `check <.hmod>` OK, `fits <.hmod>` `made for 050b304` | 12/12 unit tests passed, clippy clean | installed into `horizon-mods/`; not yet played on `050b304` |
 | `fe2aeab` | built `autohidehotbar.hmod` (4,123,604 bytes, SHA-256 `445da676caf96339b9efe0d698ac7e28b26896eb745316e1e49c74c6850bba7a`), `check <.hmod>` OK, `fits <.hmod>` `made for fe2aeab` | 10/10 unit tests passed, clippy clean | installed into `horizon-mods/`; not yet played on `fe2aeab` |
 | `c666da0` | built `autohidehotbar.hmod` (3,833,754 bytes, SHA-256 `7847a97cd723e7193673f66d8f6bd67db8cebf45a35540ecbfd75b8355373483`), `check <.hmod>` OK, `fits <.hmod>` `made for c666da0` | 10/10 unit tests passed | installed into `horizon-mods/`; not yet played on `c666da0` |
 | `7ec3f5b` | built `autohidehotbar.hmod` (3,365,402 bytes, SHA-256 `528da139c97845c804cca6f3efcee21c3131b075852d2ac1239fa7f825c701ee`), `check <.hmod>` OK | 10/10 unit tests passed, clippy clean | earlier build played (opacity bug fixed) |
