@@ -5,7 +5,7 @@ Original project: https://github.com/peterservices/AutoHideHotbar
 Original licence: MIT, reproduced in LICENSE
 
 Taken from the original: behaviour and user-facing option concepts from README.md
-and en_us.json, and assets/autohidehotbar/icon.png (MIT).
+and en_us.json, and icon.png / assets/autohidehotbar/icon.png (MIT).
 Written without reading or decompiling the original's Java code.
 
 The original authors did not make this port and do not support it. Report its
