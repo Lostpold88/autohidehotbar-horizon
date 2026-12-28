@@ -2,7 +2,7 @@
 
 - Original: Auto-Hide Hotbar 3.1.2, Fabric/NeoForge, Minecraft 26.4.1, https://github.com/peterservices/AutoHideHotbar
 - Licence: MIT / MIT -> publishable (keeping LICENSE and NOTICE)
-- Horizon pin: 050b30414bdb49c022cc73e0bcdee6af25f6ea6a
+- Horizon pin: 0ee5716f88bfaa425dfff7755b64244b5e99f17d
 - Shape: wasm (same mod_api source builds natively too)
 - Scope of this version: Clean-room port of inactivity hiding/dimming for hotbar, health, hunger, armor, air bubbles, XP bar, status effects, held item tooltips, and inventory stats overlay, configured through Horizon's Options > Mods screen.
 
@@ -46,7 +46,8 @@ Proof: `rule:test_name`, `host:test_name`, `played:BUILD what was seen`.
 
 | Build | `check` and `fits` | Tests | Played |
 |---|---|---|---|
-| `050b304` | built `autohidehotbar.hmod` (4,224,216 bytes, SHA-256 `2dfa1f4148c4e1fd6708ce7776fc89ffe0c73c8e6375912ce9c92a44f7ff41d9`), root `icon.png` included, `check <.hmod>` OK, `fits <.hmod>` `made for 050b304` | 14/14 unit tests passed, clippy clean | installed into `horizon-mods/`; not yet played on `050b304` |
+| `0ee5716` | built `autohidehotbar-0.1.1.hmod` (4,240,480 bytes, SHA-256 `c8df6b2b10058fb464f16670d45e3ccddca10ac10bffe2dcf6c559c3e0e00865`), root `icon.png` included, `check <.hmod>` OK, `fits <.hmod>` `made for 0ee5716` | 14/14 unit tests passed, clippy clean | installed into `horizon-mods/`; releasing as `0.1.1` |
+| `050b304` | built `autohidehotbar.hmod` (4,224,216 bytes, SHA-256 `2dfa1f4148c4e1fd6708ce7776fc89ffe0c73c8e6375912ce9c92a44f7ff41d9`), root `icon.png` included, `check <.hmod>` OK, `fits <.hmod>` `made for 050b304` | 14/14 unit tests passed, clippy clean | published in registry as `0.1.0` (PR #4244 merged) |
 | `fe2aeab` | built `autohidehotbar.hmod` (4,123,604 bytes, SHA-256 `445da676caf96339b9efe0d698ac7e28b26896eb745316e1e49c74c6850bba7a`), `check <.hmod>` OK, `fits <.hmod>` `made for fe2aeab` | 10/10 unit tests passed, clippy clean | installed into `horizon-mods/`; not yet played on `fe2aeab` |
 | `c666da0` | built `autohidehotbar.hmod` (3,833,754 bytes, SHA-256 `7847a97cd723e7193673f66d8f6bd67db8cebf45a35540ecbfd75b8355373483`), `check <.hmod>` OK, `fits <.hmod>` `made for c666da0` | 10/10 unit tests passed | installed into `horizon-mods/`; not yet played on `c666da0` |
 | `7ec3f5b` | built `autohidehotbar.hmod` (3,365,402 bytes, SHA-256 `528da139c97845c804cca6f3efcee21c3131b075852d2ac1239fa7f825c701ee`), `check <.hmod>` OK | 10/10 unit tests passed, clippy clean | earlier build played (opacity bug fixed) |

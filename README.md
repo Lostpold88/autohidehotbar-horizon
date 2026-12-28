@@ -3,7 +3,7 @@
 A clean-room Rust port of [Auto-Hide Hotbar](https://github.com/peterservices/AutoHideHotbar) 3.1.2 (MIT) for Horizon.
 Automatically dims or hides Minecraft's HUD elements when they haven't changed recently, helping reduce OLED burn-in and keeping the screen clean.
 
-Built against Horizon SDK `050b30414bdb49c022cc73e0bcdee6af25f6ea6a` (API 0.2).
+Built against Horizon SDK `0ee5716f88bfaa425dfff7755b64244b5e99f17d` (API 0.2).
 
 ## Features
 
@@ -25,7 +25,7 @@ Built against Horizon SDK `050b30414bdb49c022cc73e0bcdee6af25f6ea6a` (API 0.2).
 - **Effect row grouping**: filtered status effects split into vanilla's beneficial (`y = 1`) and harmful/neutral (`y = 27`) rows using `EffectKey::category(host)`, with vanilla's expiring-blink alpha and configured background opacity.
 - **Hotbar millisecond timer**: uses real monotonic milliseconds from `host.millis()` on both ticks and draw calls.
 - **Defaults**: exact default timings, thresholds, and opacities were not specified in the original's README/lang files and are documented as `assumed` in [PORT.md](PORT.md).
-- **Build & test status**: unit tests cover the pure rules in `src/rules.rs`, `cargo clippy --all-targets -- -D warnings` is clean, and the built `.hmod` passes `cargo horizon-mod check` and `fits` for `050b304`; the updated `050b304` build has not yet been played in-game.
+- **Build & test status**: unit tests cover the pure rules in `src/rules.rs`, `cargo clippy --all-targets -- -D warnings` is clean, and the built `.hmod` passes `cargo horizon-mod check` and `fits` for `0ee5716`; the updated `0ee5716` build has not yet been played in-game.
 
 ## Build & Check
 
